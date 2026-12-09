@@ -335,3 +335,22 @@ test("a missing registry is empty, but an unreadable one is never overwritten", 
   expect(() => manager.list(ctx)).toThrow(/unreadable/);
   expect(readFileSync(file, "utf8")).toBe(corrupt);
 });
+
+test("buildLine forwards the worker role so a delegated reviewer launches read-only", () => {
+  const ctx = ctxFor(env());
+  const entry = {
+    runId: "r-review", name: "review", cli: "codex" as const, model: "gpt-5", effort: null,
+    promptFile: join(work, "p.txt"), cwd: work, host: "background" as const, paneId: null, tab: null, session: null,
+    lingerSec: 0, timeoutSec: null, inactivitySec: null, status: "active" as const, createdAt: Date.now(), generation: 1,
+  };
+  expect(manager.buildLine(ctx, { ...entry, role: "reviewer" }, false)).toContain("--role 'reviewer'");
+  expect(manager.buildLine(ctx, entry, false)).not.toContain("--role");
+});
+
+test("cli: worker-run and panes start reject an unknown --role", async () => {
+  process.env.HERDR_JEV_STATE_DIR = state.stateDir;
+  const prompt = join(work, "role-prompt.txt");
+  writeFileSync(prompt, "review the diff");
+  expect(await main(["worker-run", "--cli", "codex", "--model", "gpt-5", "--prompt-file", prompt, "--run-id", "jevtest-role", "--role", "root"])).toBe(2);
+  expect(await main(["panes", "start", "--run", "jevtest-role2", "--cli", "codex", "--model", "gpt-5", "--prompt-file", prompt, "--role", "root"])).toBe(2);
+});
