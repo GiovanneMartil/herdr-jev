@@ -122,6 +122,18 @@ test("close and restart of a running worker need confirmation; restart reuses th
   expect(readFileSync(entry.promptFile, "utf8")).toBe("same task");
 });
 
+test("restart keeps the worker role, so a restarted delegated reviewer stays read-only", async () => {
+  const e = env({ HERDR_PANE_ID: "p-origin" });
+  const ctx = ctxFor(e);
+  const runId = id();
+  await manager.start(ctx, { runId, name: "rita", cli: "codex", model: "luna", prompt: "review the diff", cwd: work, role: "reviewer" });
+  const restarted = await manager.restart(ctx, "rita", true);
+  expect(restarted.ok).toBe(true);
+  const entry = manager.resolveEntry(ctx, `${runId}-r2`)!;
+  expect(entry.role).toBe("reviewer");
+  expect(manager.buildLine(ctx, entry, false)).toContain("--role 'reviewer'");
+});
+
 test("focus and send go to the pane host", async () => {
   const e = env({ HERDR_PANE_ID: "p-origin" });
   const ctx = ctxFor(e);

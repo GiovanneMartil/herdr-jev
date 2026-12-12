@@ -354,7 +354,7 @@ export async function restart(ctx: Ctx, name: string, yes: boolean): Promise<Out
     runId, name: entry.name, cli: entry.cli, model: entry.model, effort: entry.effort ?? undefined,
     promptFile: entry.promptFile, cwd: entry.cwd, host: entry.host, tab: entry.tab ?? undefined,
     session: entry.session ?? undefined, lingerSec: entry.lingerSec, timeoutSec: entry.timeoutSec ?? undefined, inactivitySec: entry.inactivitySec ?? undefined,
-    telemetryOwned: entry.telemetryOwned,
+    telemetryOwned: entry.telemetryOwned, role: entry.role,
   });
   await withLock(ctx, async () => {
     const reg = readRegistry(ctx);
