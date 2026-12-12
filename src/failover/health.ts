@@ -41,6 +41,11 @@ const GC_AGE_MS = 86_400_000;
 // Weekly quotas reset within 7 days, so a later end is treated as a parsing or injection artifact.
 export const MAX_LOCKOUT_MS = 7 * 86_400_000;
 
+/** Cap a lockout end parsed from worker output. Lockouts set by hand (`health lock --until`) are not capped. */
+export function capParsedLockoutEnd(until: number, now: number): number {
+  return Math.min(until, now + MAX_LOCKOUT_MS);
+}
+
 export function healthDir(env: NodeJS.ProcessEnv = process.env): string {
   const override = env.HERDR_JEV_HEALTH_DIR?.trim();
   if (override) return override;
@@ -210,9 +215,7 @@ export class Health {
 
   lock(key: string, reason: LockReason, until?: number): void {
     this.mutate((data) => {
-      const at = this.clock();
-      const end = until ? Math.min(until, at + MAX_LOCKOUT_MS) : undefined;
-      data.lockouts[key] = { reason, at, ...(end ? { until: end } : {}) };
+      data.lockouts[key] = { reason, at: this.clock(), ...(until ? { until } : {}) };
     });
   }
 

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Health, MAX_LOCKOUT_MS } from "../../src/failover/health";
+import { capParsedLockoutEnd, Health, MAX_LOCKOUT_MS } from "../../src/failover/health";
 
 const mk = (now: { t: number }, pidAlive = () => true) => {
   const dir = mkdtempSync(join(tmpdir(), "jev-health-"));
@@ -105,18 +105,16 @@ test("when the live lock cannot be restored the caller keeps waiting instead of 
   expect(require("node:fs").readdirSync(dir).filter((n: string) => n.includes("grave"))).toEqual([]);
 });
 
-test("a lockout end parsed from worker output is capped at 7 days", () => {
-  const now = { t: 1_000_000 };
-  const { health } = mk(now);
-  health.lock("claude/opus", "quota", now.t + 99_999_999_999_000);
-  expect(health.lockoutFor("claude", "opus")?.until).toBe(now.t + MAX_LOCKOUT_MS);
-  now.t += MAX_LOCKOUT_MS + 1;
-  expect(health.lockoutFor("claude", "opus")).toBeUndefined();
+test("a parsed lockout end is capped at 7 days and a shorter one is kept", () => {
+  const now = 1_000_000;
+  expect(capParsedLockoutEnd(now + 99_999_999_999_000, now)).toBe(now + MAX_LOCKOUT_MS);
+  expect(capParsedLockoutEnd(now + 3 * 86_400_000, now)).toBe(now + 3 * 86_400_000);
 });
 
-test("a lockout end inside the 7-day window is kept as parsed", () => {
+test("a lockout set by hand is not capped", () => {
   const now = { t: 1_000_000 };
   const { health } = mk(now);
-  health.lock("codex/gpt-5", "quota", now.t + 3 * 86_400_000);
-  expect(health.lockoutFor("codex", "gpt-5")?.until).toBe(now.t + 3 * 86_400_000);
+  const until = now.t + 30 * 86_400_000;
+  health.lock("claude/opus", "quota", until);
+  expect(health.lockoutFor("claude", "opus")?.until).toBe(until);
 });
